@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PriceWar B2B — Brand Control Room</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    input { width: 100%; box-sizing: border-box; background: #0f172a; border: 1px solid #475569; color: white; padding: 10px; border-radius: 8px; margin-bottom: 8px; }
+    button { width: 100%; background: #f59e0b; color: #0f172a; font-weight: 800; border: none; padding: 12px; border-radius: 8px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h2 style="margin:0 0 4px;">⚡ PriceWar B2B Control Room</h2>
+  <p style="margin:0 0 16px;font-size:13px;color:#94a3b8;">Live shopper intents from your & your friend's phones</p>
+  <div id="list">Waiting for shopper activity...</div>
+
+  <script>
+    async function refresh() {
+      const res = await fetch('/api/brand/live-carts');
+      const carts = await res.json();
+      if (!carts.length) return;
+      document.getElementById('list').innerHTML = carts.map(c => `
+        <div class="card">
+          <div style="font-size:12px;color:#38bdf8;">${c.sessionId} • ${c.timestamp} • ${c.deviceModel}</div>
+          <h3 style="margin:6px 0;">${c.productQuery}</h3>
+          <div style="font-size:13px;color:#f87171;margin-bottom:10px;">Lowest App: ${c.lowestCompetitorApp} (₹${c.lowestCompetitorPrice})</div>
+          ${c.brandCounterOffer ? `
+            <div style="background:#064e3b;padding:10px;border-radius:8px;color:#a7f3d0;font-size:13px;">
+              ✅ Pushed ₹${c.brandCounterOffer.offerPrice} (Code: ${c.brandCounterOffer.promoCode})
+            </div>
+          ` : `
+            <input id="b-${c.sessionId}" value="Rare Rabbit Official D2C" />
+            <input id="p-${c.sessionId}" type="number" value="${c.lowestCompetitorPrice - 250}" />
+            <input id="c-${c.sessionId}" value="BEAT250" />
+            <button onclick="send('${c.sessionId}')">⚡ Undercut & Push Offer to Phone</button>
+          `}
+        </div>
+      `).join('');
+    }
+    async function send(id) {
+      await fetch('/api/brand/counter-offer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId: id,
+          brandName: document.getElementById(`b-${id}`).value,
+          offerPrice: document.getElementById(`p-${id}`).value,
+          promoCode: document.getElementById(`c-${id}`).value
+        })
+      });
+      refresh();
+    }
+    setInterval(refresh, 1500);
+    refresh();
+  </script>
+</body>
+</html>
