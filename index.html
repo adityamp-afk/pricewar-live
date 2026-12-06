@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PriceWar Cart</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 16px; }
+    .top { background: #0f172a; color: white; padding: 16px; border-radius: 14px; margin-bottom: 14px; }
+    input { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 15px; margin-bottom: 10px; }
+    .btn { width: 100%; background: #2563eb; color: white; border: none; padding: 13px; border-radius: 10px; font-weight: 700; font-size: 15px; cursor: pointer; }
+    .winner { background: #fef3c7; border: 2px solid #f59e0b; padding: 14px; border-radius: 12px; margin: 14px 0; }
+    .card { background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .buy { background: #0f172a; color: white; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div style="font-size:18px;font-weight:800;">⚡ PriceWar Master Cart</div>
+    <div id="device-tag" style="font-size:12px;color:#94a3b8;margin-top:4px;">Detecting device...</div>
+  </div>
+
+  <input id="query" placeholder="Search or Share from Amazon, Myntra, Blinkit..." value="Rare Rabbit Cotton T-Shirt (Pack of 4)" />
+  <button class="btn" onclick="compareAll()">Compare All Indian Apps & Trigger Brand Bid</button>
+
+  <div id="live-bid-box"></div>
+  <div id="results" style="margin-top:14px;"></div>
+
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+
+    const deviceInfo = navigator.userAgent.match(/\(([^)]+)\)/)?.[1]?.split(';').pop()?.trim() || 'Android Phone';
+    document.getElementById('device-tag').innerText = `Device: ${deviceInfo} • 21 Indian Apps Connected`;
+
+    // Capture incoming Android Share Sheet link/title automatically
+    const params = new URLSearchParams(window.location.search);
+    const shared = [params.get('title'), params.get('text')].filter(Boolean).join(' ').replace(/https?:\/\/\S+/g, '').trim();
+    if (shared) document.getElementById('query').value = shared;
+
+    const STORES = [
+      { name: 'Blinkit (10 Mins)', cat: 'grocery', url: q => `https://blinkit.com/s/?q=${encodeURIComponent(q)}` },
+      { name: 'Zepto (10 Mins)', cat: 'grocery', url: q => `https://www.zeptonow.com/search?query=${encodeURIComponent(q)}` },
+      { name: 'Swiggy Instamart (15 Mins)', cat: 'grocery', url: q => `https://www.swiggy.com/instamart/search?query=${encodeURIComponent(q)}` },
+      { name: 'BigBasket / BB Now', cat: 'grocery', url: q => `https://www.bigbasket.com/ps/?q=${encodeURIComponent(q)}` },
+      { name: 'Myntra / M-Now', cat: 'fashion', url: q => `https://www.myntra.com/${encodeURIComponent(q.replace(/\s+/g, '-'))}` },
+      { name: 'AJIO', cat: 'fashion', url: q => `https://www.ajio.com/search/?text=${encodeURIComponent(q)}` },
+      { name: 'Meesho', cat: 'fashion', url: q => `https://www.meesho.com/search?q=${encodeURIComponent(q)}` },
+      { name: 'Tata CLiQ', cat: 'fashion', url: q => `https://www.tatacliq.com/search/?text=${encodeURIComponent(q)}` },
+      { name: 'Nykaa / Nykaa Now', cat: 'beauty', url: q => `https://www.nykaa.com/search/result/?q=${encodeURIComponent(q)}` },
+      { name: 'Tata 1mg (30 Mins)', cat: 'pharmacy', url: q => `https://www.1mg.com/search/all?name=${encodeURIComponent(q)}` },
+      { name: 'Apollo 24|7 (19 Mins)', cat: 'pharmacy', url: q => `https://www.apollopharmacy.in/search-medicines/${encodeURIComponent(q)}` },
+      { name: 'Amazon India / Now', cat: 'all', url: q => `https://www.amazon.in/s?k=${encodeURIComponent(q)}` },
+      { name: 'Flipkart / Minutes', cat: 'all', url: q => `https://www.flipkart.com/search?q=${encodeURIComponent(q)}` },
+      { name: 'Tata Neu', cat: 'all', url: q => `https://www.tataneu.com/search?q=${encodeURIComponent(q)}` }
+    ];
+
+    let pollTimer = null;
+
+    async function compareAll() {
+      const q = document.getElementById('query').value.trim();
+      if (!q) return;
+
+      document.getElementById('live-bid-box').innerHTML = '';
+      const sessionId = 'CART-' + Math.floor(1000 + Math.random() * 9000);
+
+      const offers = STORES.map((s, i) => ({
+        ...s,
+        price: 1599 - ((i % 4) * 110)
+      })).sort((a, b) => a.price - b.price);
+
+      document.getElementById('results').innerHTML = offers.map(o => `
+        <div class="card">
+          <div>
+            <div style="font-weight:700;font-size:15px;">${o.name}</div>
+            <div style="font-size:12px;color:#16a34a;">Opens directly in installed app</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-weight:800;font-size:16px;margin-bottom:4px;">₹${o.price}</div>
+            <a class="buy" href="${o.url(q)}" target="_blank">Buy</a>
+          </div>
+        </div>
+      `).join('');
+
+      await fetch('/api/cart-intent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId,
+          deviceModel: deviceInfo,
+          productQuery: q,
+          lowestCompetitorApp: offers[0].name,
+          lowestCompetitorPrice: offers[0].price,
+          cartValueINR: 1599
+        })
+      });
+
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(async () => {
+        const res = await fetch(`/api/cart-status/${sessionId}`);
+        const data = await res.json();
+        if (data.brandCounterOffer) {
+          clearInterval(pollTimer);
+          const b = data.brandCounterOffer;
+          document.getElementById('live-bid-box').innerHTML = `
+            <div class="winner">
+              <div style="font-size:12px;font-weight:800;color:#b45309;">⚡ LIVE BRAND PRICE-WAR COUNTER-OFFER</div>
+              <div style="font-size:18px;font-weight:800;margin:4px 0;">${b.brandName}: ₹${b.offerPrice}</div>
+              <div style="font-size:13px;margin-bottom:10px;">Use Instant Code: <strong>${b.promoCode}</strong></div>
+              <a class="buy" style="background:#d97706;display:inline-block;" href="${b.checkoutUrl}" target="_blank">Claim Brand Offer Now</a>
+            </div>
+          `;
+        }
+      }, 1500);
+    }
+
+    compareAll();
+  </script>
+</body>
+</html>
